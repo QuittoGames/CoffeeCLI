@@ -1,6 +1,6 @@
 from typing import TypeVar
 
-from coffee.core.container.registry import registry
+from coffee.core.container.register.registry import registry
 from coffee.core.components.CoffeeComponent import CoffeeComponent
 
 T = TypeVar("T", bound=CoffeeComponent)

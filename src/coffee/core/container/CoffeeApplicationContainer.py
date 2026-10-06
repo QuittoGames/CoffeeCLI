@@ -5,7 +5,7 @@ from coffee.data.Host import Host
 from coffee.core.domain.models.Dependency import Dependency
 from coffee.core.domain.interface.SystemModule import SystemModule
 from coffee.core.domain.interface.ApplicationContainer import ApplicationContainer
-from coffee.core.container.DefaultCoffeeRegistry import DefaultCoffeeRegistry
+from coffee.core.container.register.DefaultCoffeeRegistry import DefaultCoffeeRegistry
 
 
 class CoffeeApplicationContainer(ApplicationContainer):

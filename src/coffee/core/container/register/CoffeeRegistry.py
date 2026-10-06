@@ -8,7 +8,6 @@ from coffee.core.domain.models.Dependency import Dependency
 
 moduleType = TypeVar("moduleType", bound=SystemModule)
 
-
 @dataclass
 class CoffeeRegistry(ABC):
     domain = TypeVar("domain", bound=CoffeeComponent)

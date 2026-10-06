@@ -329,20 +329,20 @@ finally:
     self.stop()                                 # libera o container
 
 # Caminho assíncrono (_invokeAsync):
-token = CoffeeApplicationContext.setApp(self)   # setApp ocorre em __call__
+token = CoffeeApplicationContext.setApp(self)   # ocorre dentro da coroutine
 self.init()
 try:
     return await func(self)
 finally:
-    self.stop()                                 # ⚠ GAP: sem resetApp(token)
+    CoffeeApplicationContext.resetApp(token)
+    self.stop()
 ```
 
-Ordem crítica: **`setApp()` precisa acontecer antes de qualquer componente acessar `CoffeeApplicationContext.getApp()`** — e de fato acontece antes de `init()` e antes do entrypoint nas duas rotas (Runtime:61 × 78/86).
+Ordem crítica: **`setApp()` precisa acontecer antes de qualquer componente acessar `CoffeeApplicationContext.getApp()`** — e de fato acontece antes de `init()` e antes do entrypoint nas duas rotas. Na rota assíncrona, isso ocorre quando `_invokeAsync` inicia no event loop.
 
-> **GAPS CONHECIDOS (FACT, 2026-10-03 — registrados, não corrigidos):**
-> 1. A rota **assíncrona não chama `resetApp(token)`** no `finally` (Runtime:92-93) — o token vaza; verificado por execução: o boot atual (`python -m coffee.main`) termina com **exit 1** (`Start()` → `RuntimeError: CoffeeApplicationRuntime is not initialized`), porque o ContextVar ainda aponta para o app (leak) após `stop()` ter liberado o container.
-> 2. A forma **factory** `@CoffeeApplicationRuntime()` chama `setApp` na decoração (Runtime:61) e **nunca reseta** aquele token.
-> 3. `init()` está **fora** do `try` nas duas rotas — se `init()` falhar, `stop()` não roda.
+> **GAPS CONHECIDOS (FACT, 2026-10-05 — registrados, não corrigidos):**
+> 1. A forma **factory** `@CoffeeApplicationRuntime()` ainda chama `init()` no construtor; o contexto só é registrado quando o wrapper é executado.
+> 2. `init()` está **fora** do `try` nas duas rotas — se `init()` falhar, `stop()` não roda.
 >
 > O modelo conceitual correto permanece: `init → setApp → entrypoint → resetApp → stop`. Correção dos gaps requer decisão do DEV (U-001 do task context do explorer).
 
@@ -502,7 +502,7 @@ finally:
     runtime.stop()
 ```
 
-> **STATUS 2026-10-03 (FACT — por execução):** o decorator **funciona** — `@CoffeeApplicationRuntime` (sem parênteses também é aceito) chama `_invokeAsync` → `init()` → `await func(self)` → `finally stop()`; **porém, desde `628e772`, o boot termina com exit 1** (`Start()` → `RuntimeError: CoffeeApplicationRuntime is not initialized`) porque a rota assíncrona **não chama `resetApp(token)`** (leak do ContextVar — ver §5.4/§16.2). Até `9ddf051` o boot era exit 0 (afirmação das docs anteriores).
+> **STATUS 2026-10-05 (FACT — por execução):** o decorator **funciona** — `@CoffeeApplicationRuntime` (sem parênteses também é aceito) chama `_invokeAsync` → `setApp()` → `init()` → `await func(self)` → `finally resetApp(token)` + `stop()`. O contexto assíncrono é criado e restaurado dentro da coroutine.
 
 ### 8.3 Pontos de entrada previstos no código
 

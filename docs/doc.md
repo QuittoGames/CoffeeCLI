@@ -3,7 +3,7 @@
 **Versão:** 0.3.3
 **Status:** FACT (verificado por execução/análise de código) + INFERENCE (onde a evidência é indireta) + PROPOSAL (intenção documentada, não implementada) + UNKNOWN (contexto insuficiente)
 **Última atualização:** 2026-10-03
-**Base de evidência:** task context do `codebase-explorer` — `.agents/protocol/tasks/temp/docs-main-technical-context.md`, HEAD `cb2b812` — **atualizado por leitura direta em 2026-09-28** após (a) renomeação de typos no código e (b) evolução do Container/`Dependency` posteriores ao relatório do explorer; **atualizado em 2026-09-29** após refatoração de tipos `SystemModule` → `CoffeeComponent` no decorator `@Component` (§4.5, §16.11); **atualizado em 2026-10-01** após (c) geração do relatório global do explorer (`.agents/protocol/docs/codebase-explorer.json`, HEAD `b9b15a8`) e (d) task de saneamento de imports (5 instâncias `import-cleaner` + verificação final: 61/61 imports resolvem, 0 paths antigos, 0 ciclos, 0 violações core→modules, 1 fix — `abstractmethod` removido de `CoffeeComponent.py`) e (e) **sincronização com as edições de código do DEV em 2026-10-01** (`Config.build()` reescrito — cria `configPath` se faltante e retorna `self`; `main.py` sem `config_local`, lendo config via container; **boot verificado por execução: exit 0** — §4.1/§4.2/§6.2) e (f) **atualização 2026-10-03** — task de consolidação da arquitetura Application Runtime + Application Context + DI + Components: relatório do `codebase-explorer` em `.agents/protocol/docs/codebase-explorer.json` (HEAD `628e772`) + task context `.agents/protocol/tasks/temp/runtime-context-di-components-task-context.json`; nova §4.10 (`CoffeeApplicationContext`), lifecycle sync/async com `setApp`/`resetApp` documentado (§4.3), **boot re-verificado: exit 1 desde `628e772`** (leak do ContextVar na rota async — §4.1/§6.2/§17.10), invariantes em `docs/architecture/runtime.md` §13–§17 e `AGENTS.md`.
+**Base de evidência:** task context do `codebase-explorer` — `.agents/protocol/tasks/temp/docs-main-technical-context.md`, HEAD `cb2b812` — **atualizado por leitura direta em 2026-09-28** após (a) renomeação de typos no código e (b) evolução do Container/`Dependency` posteriores ao relatório do explorer; **atualizado em 2026-09-29** após refatoração de tipos `SystemModule` → `CoffeeComponent` no decorator `@Component` (§4.5, §16.11); **atualizado em 2026-10-01** após (c) geração do relatório global do explorer (`.agents/protocol/docs/codebase-explorer.json`, HEAD `b9b15a8`) e (d) task de saneamento de imports (5 instâncias `import-cleaner` + verificação final: 61/61 imports resolvem, 0 paths antigos, 0 ciclos, 0 violações core→modules, 1 fix — `abstractmethod` removido de `CoffeeComponent.py`) e (e) **sincronização com as edições de código do DEV em 2026-10-01** (`Config.build()` reescrito — cria `configPath` se faltante e retorna `self`; `main.py` sem `config_local`, lendo config via container; **boot verificado por execução: exit 0** — §4.1/§4.2/§6.2) e (f) **atualização 2026-10-05** — lifecycle assíncrono corrigido: `setApp()` ocorre dentro de `_invokeAsync` e `resetApp(token)` é executado antes de `stop()`.
 > **Resolvido (2026-10-01):** a linha "base de evidência" já citava o report global `.agents/protocol/docs/codebase-explorer.json` como **inexistente** (FACT em 2026-09-29) — o arquivo **foi criado** em 2026-10-01 (gerado pelo `codebase-explorer` em `b9b15a8`) e é agora a referência de frescor; o task context antigo permanece STALE e é mantido como histórico.
 
 > **Legenda de classificação** (usada em todo o documento):
@@ -141,7 +141,7 @@ src/coffee/
 - `Start()` (10-11) — **estado em 2026-10-01:** contém `print("coffe")` (placeholder que substituiu o `tool.menu()` inexistente — FACT histórico, `TODO:54`) e é **alcançável** — executa após `asyncio.run(main())`.
 - `if __name__ == "__main__"` (29-31): `asyncio.run(main())` → `Start()`.
 
-**Execução verificada (FACT — re-verificado em 2026-10-03, HEAD `628e772`):** `python -m coffee.main` → `asyncio.run(main())` executa o entry (init + corpo OK, imprime `coffe` via `Start()`), mas **termina com exit 1**: `Start()` (34) → `ModuleManager().loadModules()` (13) → property `container` → `getApp()` OK (**leak**: a rota async não chama `resetApp`) → `getContainer()` → `RuntimeError: CoffeeApplicationRuntime is not initialized` (Runtime:37) — causa: `stop()` já zerou `_container` no `finally` da rota async. Até `9ddf051` (sem `ModuleManager` em `Start()`) o boot era **exit 0** — registros anteriores de "exit 0" (§4.1 antiga, §6.2, `STATE.md`, `state.json`) refletem aquele estado. Defeitos que permanecem: `tool.verify_modules()` é `async` e é agendado com `asyncio.create_task(...)` (21) **sem aguardar o resultado** (só executa se `Debug=True`; `Debug` default é `False`); condição `if not (app or app.getContainer())` (23) nunca dispara.
+**Execução verificada (FACT — re-verificado em 2026-10-05):** `python -m coffee.main` → `asyncio.run(main())` executa o entry com o contexto assíncrono aberto dentro de `_invokeAsync` e restaurado no `finally`. Defeitos que permanecem: `tool.verify_modules()` é `async` e é agendado com `asyncio.create_task(...)` (21) **sem aguardar o resultado** (só executa se `Debug=True`; `Debug` default é `False`); condição `if not (app or app.getContainer())` (23) nunca dispara.
 
 ### 4.2 `config` e `data` — Config e Host (FACT)
 
@@ -186,16 +186,16 @@ async def main(app: CoffeeApplicationRuntime): ...
 ```
 
 - Aceita as duas formas (factory em 63-68); args/kwargs na chamada → `TypeError` (70-73).
-- **`token = CoffeeApplicationContext.setApp(self)` (61)** ocorre **antes** de `init()` nas duas rotas — o App fica registrado no ContextVar antes de qualquer componente acessar `getApp()`.
+- Sync: **`token = CoffeeApplicationContext.setApp(self)`** ocorre antes de `init()` — o App fica registrado no ContextVar antes de qualquer componente acessar `getApp()`.
 - Sync: `init()` (78) → `func(self)` (80) → `finally`: `resetApp(token)` (82) + `stop()` (83) — **ciclo fechado corretamente** (verificado: após reset, `getApp()` → `RuntimeError: not running`).
-- Async: retorna coroutine → `_invokeAsync`: `init()` (86) → `await func(self)` (88-90) → `finally`: **apenas `stop()` (92-93) — SEM `resetApp(token)`** (GAP, ver §17.10).
+- Async: retorna coroutine → `_invokeAsync`: `setApp()` → `init()` → `await func(self)` → `finally`: `resetApp(token)` + `stop()` — **ciclo fechado corretamente**.
 - Injeta `self` (a instância runtime) como argumento do ponto de entrada.
-- **Factory-form:** `@CoffeeApplicationRuntime()` sem alvo → `setApp` roda no decorate (61) e o token **nunca é resetado** (leak verificado).
+- **Factory-form:** `@CoffeeApplicationRuntime()` sem alvo apenas registra a função e retorna o runtime; o `setApp()` ocorre quando o wrapper é executado.
 
 **Limitações verificadas (FACT):**
 
 - `init()` está **fora** do `try` nas duas rotas (78 e 86): se `init()` falhar, `stop()` **não roda** — a garantia de `try/finally` documentada em `runtime.md` não se sustenta. *(Desde 2026-10-01 `init()` não lança mais — `Config.build()` foi reescrito (§4.2); a assimetria estrutural permanece.)*
-- **Rota async sem `resetApp`:** o token setado em `__call__` (61) nunca reseta na rota assíncrona → após `stop()`, o ContextVar ainda aponta para o app → `Start()` falha com `RuntimeError: CoffeeApplicationRuntime is not initialized` → **boot exit 1** (verificado 2026-10-03).
+- **Rota async:** o `setApp()` ocorre dentro de `_invokeAsync`, e o token é restaurado no `finally` antes de `stop()`.
 - **Atenção:** `main()` é coroutine mas `__call__` é síncrono e retorna a coroutine `_invokeAsync(...)` — o `await` real acontece dentro de `_invokeAsync`, que é agendado por `asyncio.run(main())` no `__main__`.
 
 **Marcas de autoria (INFERENCE · confiança MEDIUM-HIGH — agente, commit `dad3b2d`, lote 2026-09-25 22:27):**
@@ -378,7 +378,7 @@ CoffeeComponent.container (property, CoffeeComponent.py:10-12)
   → ApplicationContainer (abstração — DIP)
 ```
 
-**Erros comuns (documentados em `runtime.md` §16):** `not running` = `getApp()` sem App no contexto (antes do `setApp`/depois do `resetApp`/fora do ciclo/outro contexto); `not initialized` = `getContainer()` com `_container = None` (pós-`stop()` com leak do token na rota async).
+**Erros comuns (documentados em `runtime.md` §16):** `not running` = `getApp()` sem App no contexto (antes do `setApp`/depois do `resetApp`/fora do ciclo/outro contexto); `not initialized` = `getContainer()` com `_container = None` após `stop()`.
 
 > **Status de decisão:** mecanismo **commitado e em uso** (`628e772`), porém **sem ADR/spec** que o formalize (U-002 do task context — PROPOSAL/UNKNOWN; ADR 007 prevê constructor injection para `ModuleManager`, hoje divergente — conflito §17.11).
 
@@ -425,12 +425,11 @@ import coffee.main
 python -m coffee.main (__main__)
   → asyncio.run(main())                          (main.py:33)
   → CoffeeApplicationRuntime.__call__
-     → token = CoffeeApplicationContext.setApp(self)   (Runtime:61)  ← ANTES de init
-     → _invokeAsync (coroutine; asyncio.run copia o contexto do caller)
-  → _invokeAsync → init() → Config().build() OK  (cria configPath se faltante)
+     → _invokeAsync (coroutine; asyncio.run inicia a coroutine)
+  → _invokeAsync → setApp() → init() → Config().build() OK  (cria configPath se faltante)
      → registry → Container(config)               (Runtime:28-32)
   → corpo de main: contener.config.Debug = False  → create_task NÃO agendado
-  → finally → APENAS stop() → _container = None   (Runtime:92-93)   ← SEM resetApp (leak)
+  → finally → resetApp() → stop() → _container = None
   → Start() → print("coffe") → ModuleManager().loadModules()
      → getApp() OK (leak) → getContainer() → RuntimeError "not initialized"
 exit 1
@@ -691,7 +690,7 @@ A fonte de verdade sobre **estado** é o **código**; a fonte documental **canô
 7. `components-aop.md:101-118` → conteúdo consistente com o código **na época**, mas citava caminhos antigos pré-rename — **paths atualizados em 2026-10-01** (§16.10); as linhas de status do texto seguem refletindo o estado pós-`c60908d`/`3d47da8`.
 8. **Pós-rename (2026-09-28):** `runtime.md`, `docs/decisions/006` e `007` e `components-aop.md` referenciavam `contener/`, `componets/`, `Componet.py`, `CoffeAplicationRuntime.py`, `Dependecy.py`, `Services/` — caminhos **obsoletos**. **Status 2026-10-01:** `runtime.md`, `components-aop.md` e `.agents/specs/coffee-components-aop.md` foram **sincronizados com os paths atuais**; permanecem com paths históricos apenas **ADRs 006/007** (registros de decisão — preservados por serem histórico) e o diagrama `CoffeeSDK.drawio`. Observação: a alegação de que `specs/coffee-cli-v1.md` citava paths antigos era **incorreta** (grep = 0 ocorrências).
 9. **DECISION × código (novo, 2026-10-01):** a **DECISION (DEV, 2026-09-29)** de **manter `packageRegister`** no decorator `@Component` diverge do código atual, que chama **`register`** desde `c60908d` (`decorators/Component.py:10`). `@Module` continua em `packageRegister`. Documentação registrada; correção requer decisão do DEV (`TODO:53`).
-10. **Boot exit 1 × docs "exit 0" (2026-10-03):** desde `628e772` o boot sai com **exit 1** (`Start()` → `RuntimeError: CoffeeApplicationRuntime is not initialized`) porque a rota assíncrona não chama `resetApp` (leak do ContextVar). `doc.md` §4.1/§6.2 **corrigidos nesta versão**; `docs/ai/STATE.md` e `.agents/state.json` sincronizados. Os registros de "exit 0" eram válidos para commits ≤ `9ddf051`.
+10. **Lifecycle assíncrono corrigido (2026-10-05):** `setApp()` ocorre dentro de `_invokeAsync` e `resetApp(token)` é executado no `finally`, antes de `stop()`. Registros históricos de falha anteriores a essa correção não descrevem o comportamento atual.
 11. **ADR 007 × código (C-002):** ADR 007 (ACCEPTED) prevê `ModuleManager` com config via **constructor injection** criado no `init()` do Runtime; o código atual (`628e772`) usa **service-locator contextual** (`property container` → `CoffeeApplicationContext`) e `init()` não cria `ModuleManager`. Conflito registrado; correção requer decisão do DEV.
 12. **Spec/espelho "ABC + initialize()" (C-003) — RESOLVIDO 2026-10-03:** `docs/architecture/components-aop.md` §5 e `.agents/specs/coffee-components-aop.md` descreviam `CoffeeComponent` com `initialize()` — removido desde `628e772` (base hoje: `property container` + `get()`, sem `__init__`/`initialize`). Tabela corrigida.
 
@@ -701,7 +700,7 @@ A fonte de verdade sobre **estado** é o **código**; a fonte documental **canô
 
 ## 18. Known Limitations (FACT — todos verificados)
 
-1. **Boot termina com exit 1 (desde `628e772`, verificado 2026-10-03)** — a rota assíncrona do decorator **não chama `resetApp(token)`** no `finally` (Runtime:92-93) → ContextVar leak → `Start()` → `ModuleManager().loadModules()` → `getContainer()` lança `RuntimeError: CoffeeApplicationRuntime is not initialized`. A reescrita de `Config.build()` (§4.2) resolveu a falha anterior em `init()`; o gap atual é o `resetApp` ausente (§4.3/§17.10) + `init()` fora do `try` (assimetria estrutural).
+1. **`init()` está fora do `try` nas duas rotas** — se `init()` falhar, `stop()` não roda (assimetria estrutural).
 2. **Entrypoint de instalação quebrado** — `pyproject.toml:20` (decisão do DEV, `TODO:14`); o script `coffee.exe` agora existe no `.venv` (editable install em 2026-10-01) mas falha com `ModuleNotFoundError: coffee.cli.main`.
 3. ~~**2 módulos não importam**~~ — **RESOLVIDO (2026-10-01)**: `CLI` e `ModuleManager` importam OK (`c60908d`); 14/14 módulos verificados (`TODO:53` — o drift decisão × código permanece aberto).
 4. **Container: DI incompleta** — `_create` descreve `dependencies` via `Dependency`, mas nunca é chamado e `get()` não injeta (§4.4.3); `systemModules` sem escritor/leitor.

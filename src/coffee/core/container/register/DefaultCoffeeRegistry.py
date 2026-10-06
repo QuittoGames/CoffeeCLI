@@ -4,10 +4,9 @@ from uuid import uuid4
 from coffee.core.domain.models.Dependency import Dependency
 from coffee.core.domain.interface.SystemModule import SystemModule
 from coffee.core.components.CoffeeComponent import CoffeeComponent
-from coffee.core.container.CoffeeRegistry import CoffeeRegistry
+from coffee.core.container.register.CoffeeRegistry import CoffeeRegistry
 
 moduleType = TypeVar("moduleType", bound=SystemModule)
-
 
 class DefaultCoffeeRegistry(CoffeeRegistry):
     dependencies: list[Dependency] = []
