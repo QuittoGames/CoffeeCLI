@@ -23,7 +23,6 @@ class CoffeeApplicationContainer(ApplicationContainer):
         for parameter in signature.parameters.values():
             if parameter.name == "self":
                 continue
-
             if self.config.Debug:
                 print(
                     f"name={parameter.name}, "
