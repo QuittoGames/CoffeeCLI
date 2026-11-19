@@ -1,25 +1,27 @@
-from encodings.punycode import selective_find
 import inspect
 from collections.abc import Callable
-import re
-from selectors import SelectorKey
 from typing import Any
 
 from coffee.config.Config import Config
 from coffee.core.container.CoffeeApplicationContainer import (
     CoffeeApplicationContainer,
 )
-from coffee.core.container.register.DefaultCoffeeRegistry  import DefaultCoffeeRegistry
-from coffee.core.container.register.registry import registry
+from coffee.core.container.register.DefaultCoffeeRegistry import DefaultCoffeeRegistry
 from coffee.core.container.register.CoffeeRegistry import CoffeeRegistry
+from coffee.core.components.decorators.Component import flushPendingComponents
+from coffee.core.components.decorators.Module import flushPendingModules
 from coffee.core.domain.interface.ApplicationRuntime import ApplicationRuntime
 from coffee.core.runtime.CoffeeApplicationContext import CoffeeApplicationContext
+
 
 class CoffeeApplicationRuntime(ApplicationRuntime):
     _container: CoffeeApplicationContainer | None = None
     _registry: CoffeeRegistry | None = None
 
-    def __init__(self,func: Callable[..., object] | None = None,) -> None:
+    def __init__(
+        self,
+        func: Callable[..., object] | None = None,
+    ) -> None:
         self._func = func
 
         self.init()
@@ -28,11 +30,14 @@ class CoffeeApplicationRuntime(ApplicationRuntime):
     def init(cls) -> None:
         config = Config().build()
 
+        cls._registry = DefaultCoffeeRegistry()
+        flushPendingComponents(cls._registry)
+        flushPendingModules(cls._registry)
+
         cls._container = CoffeeApplicationContainer(
             config=config,
+            registry=cls._registry,
         )
-
-        cls._registry = DefaultCoffeeRegistry()
 
     @classmethod
     def getContainer(cls) -> CoffeeApplicationContainer:
@@ -40,6 +45,15 @@ class CoffeeApplicationRuntime(ApplicationRuntime):
             raise RuntimeError("CoffeeApplicationRuntime is not initialized")
 
         return cls._container
+
+    def getRegistry(self) -> CoffeeRegistry:
+        if self._registry is None:
+            raise RuntimeError("CoffeeApplicationRuntime is not initialized")
+
+        flushPendingComponents(self._registry)
+        flushPendingModules(self._registry)
+
+        return self._registry
 
     @classmethod
     def setConfig(cls, config: Config) -> None:
@@ -58,9 +72,7 @@ class CoffeeApplicationRuntime(ApplicationRuntime):
                 self._func = args[0]
                 return self
 
-            raise TypeError(
-                "CoffeeApplicationRuntime() requires a target function"
-            )
+            raise TypeError("CoffeeApplicationRuntime() requires a target function")
 
         if args or kwargs:
             raise TypeError(
