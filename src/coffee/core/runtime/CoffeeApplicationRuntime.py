@@ -72,8 +72,6 @@ class CoffeeApplicationRuntime(ApplicationRuntime):
 
         token = CoffeeApplicationContext.setApp(self)
 
-        self.init()
-
         try:
             return func(self)
         finally:

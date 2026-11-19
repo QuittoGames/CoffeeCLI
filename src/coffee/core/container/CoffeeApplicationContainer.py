@@ -7,7 +7,6 @@ from coffee.core.domain.interface.SystemModule import SystemModule
 from coffee.core.domain.interface.ApplicationContainer import ApplicationContainer
 from coffee.core.container.register.DefaultCoffeeRegistry import DefaultCoffeeRegistry
 
-
 class CoffeeApplicationContainer(ApplicationContainer):
     def __init__(self, config: Config):
         self.config = config
