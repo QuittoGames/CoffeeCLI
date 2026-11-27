@@ -1,9 +1,9 @@
 {
-  "mode": "task-execution",
-  "objective": "CONSOLIDATION CoffeeCLI (2026-10-03) — documentar arquitetura Application Runtime + Application Context (ContextVar) + DI + Components e persistir no cache/contexto do agente",
-  "currentTask": "Concluído: exploração codebase-explorer (628e772) + documentação — runtime.md §5.3/§5.4 + novas §13–§17 (ContextVar, token, concorrência, erros, invariantes), doc.md v0.3.3 (§4.1/§4.3/§4.10/§6.2/§17.10-12/§18.1), components-aop.md §5.1–§5.5 + tabela (sem initialize()), espelho .agents/specs, invariantes em AGENTS.md, STATE.md atualizado",
-  "validationStatus": "PASS — boot re-executado (python -m coffee.main) → EXIT 1 confirmado (Start() → RuntimeError 'CoffeeApplicationRuntime is not initialized', leak resetApp rota async); leitura direta de Runtime/ApplicationContext/CoffeeComponent/main.py confirma file:line documentados; nenhum código de produto alterado",
-  "nextStep": "Devolução ao DEV: revisar docs e decidir U-001 (resetApp ausente async/factory), U-002 (formalizar ContextVar em ADR?) e C-002 (ADR 007 constructor injection × service-locator contextual)",
+  "mode": "task-planning",
+  "objective": "PLANNING gestão de pacotes CoffeeCLI (2026-10-23) — diagnóstico do ambiente WSL × venv Windows e decomposição em TASK-200..202 persistida em docs/TODO.md",
+  "currentTask": "Decomposição concluída: diagnóstico 2026-10-21 (`.venv` é Windows, sem `bin/`; WSL usa /usr/bin/python 3.14.8 sem `coffee` → ModuleNotFoundError no `python src/coffee/main.py`; egg-info/pycache NÃO versionados; README vazio) → TODO.md atualizado com 3 tasks [A] (TASK-200 venv Linux não-destrutivo + editable, TASK-201 validação `python -m coffee.main`, TASK-202 README), 2 decisões [H] novas (estratégia de venv/plataforma, ferramenta/lockfile) e 1 [S][REVIEW]; entrypoint segue no item [H] existente (TODO:14)",
+  "validationStatus": "PASS — docs/TODO.md validado pós-edição (seções Human/Agent/Shared/Blocked/Completed íntegras; zero duplicação de ID TASK-2xx; PROPOSAL ≠ DECISION preservado); nenhum arquivo de código alterado; subagente planning/task-scheduler falhou 3× (respostas sem relação com a tarefa) → skill task-scheduler executada no agente principal",
+  "nextStep": "DEV: TASK-200 é o próximo passo executável pelo agente (venv `.venv-linux` + `pip install -e .`, não-destrutivo); decisões [H] pendentes: estratégia de venv/plataforma, ferramenta de pacotes, entrypoint (TODO:14); [S][REVIEW] revisar README/ambiente ao final",
   "blockers": [
     "Boot exit 1 desde 628e772 (gap resetApp na rota async) — correção requer decisão do DEV (U-001), não alterado por esta task"
   ],
@@ -13,7 +13,9 @@
     "C-002: ADR 007 (constructor injection) × código usa service-locator contextual",
     "Entrypoint do pyproject: coffee.cli.main:main não existe — decisão do DEV (TODO:14)",
     "Drift @Component: DECISION packageRegister × código register (TODO:53)",
-    "Modelo de instância do container: _container/_registry são de classe (1 container compartilhado) — sem decisão"
+    "Modelo de instância do container: _container/_registry são de classe (1 container compartilhado) — sem decisão",
+    "Estratégia de venv/plataforma: dual (.venv Windows + .venv-linux WSL) ou consolidar? — PROPOSAL dual (não-destrutiva) registrada no TODO, decisão [H] pendente",
+    "Ferramenta de gerenciamento de pacotes: pip+setuptools status quo vs uv/poetry com lockfile? — decisão [H] pendente (PROPOSAL: pip+setuptools no V1)"
   ],
   "decisions": [
     "DECISION (DEV, 2026-09-29): packageRegister mantido no decorator @Component — DRIFT com código atual (register), TODO:53",
@@ -22,6 +24,7 @@
   "graphStatus": "N/A",
   "knowledgeArtifacts": [
     ".agents/protocol/docs/codebase-explorer.json (report global, 628e772)",
-    ".agents/protocol/tasks/temp/runtime-context-di-components-task-context.json (contexto da task de consolidação)"
+    ".agents/protocol/tasks/temp/runtime-context-di-components-task-context.json (contexto da task de consolidação)",
+    "docs/TODO.md (decomposição gestão de pacotes: TASK-200..202 + decisões [H], 2026-10-23)"
   ]
 }
