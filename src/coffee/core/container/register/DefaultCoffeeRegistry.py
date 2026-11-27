@@ -8,40 +8,36 @@ from coffee.core.container.register.CoffeeRegistry import CoffeeRegistry
 
 moduleType = TypeVar("moduleType", bound=SystemModule)
 
-class DefaultCoffeeRegistry(CoffeeRegistry):
-    dependencies: list[Dependency] = []
-    systemModules: list[type[SystemModule]] = []
 
-    @classmethod
-    def register(cls, component: type[CoffeeComponent]) -> type[CoffeeComponent]:
-        cls.dependencies.append(
+class DefaultCoffeeRegistry(CoffeeRegistry):
+    def __init__(self) -> None:
+        self.dependencies: list[Dependency] = []
+        self.systemModules: list[type[SystemModule]] = []
+
+    def register(self, component: type[CoffeeComponent]) -> type[CoffeeComponent]:
+        self.dependencies.append(
             Dependency(id=uuid4(), name=component.__name__, classImpl=component)
         )
         return component
 
-    @classmethod
-    def packageRegister(cls, module: type[moduleType]) -> type[moduleType]:
-        cls.systemModules.append(module)
+    def packageRegister(self, module: type[moduleType]) -> type[moduleType]:
+        self.systemModules.append(module)
         return module
 
-    @classmethod
-    def contains(cls, component: type) -> bool:
-        return cls.get(component) is not None
+    def contains(self, component: type) -> bool:
+        return self.get(component) is not None
 
-    @classmethod
-    def get(cls, component: type) -> type | None:
-        for dependency in cls.dependencies:
+    def get(self, component: type) -> type | None:
+        for dependency in self.dependencies:
             if dependency.classImpl is component:
                 return dependency.classImpl
         return None
 
-    @classmethod
-    def getModule(cls, module: type) -> type[SystemModule] | None:
-        for registered in cls.systemModules:
+    def getModule(self, module: type) -> type[SystemModule] | None:
+        for registered in self.systemModules:
             if registered is module:
                 return registered
         return None
 
-    @classmethod
-    def all(cls) -> tuple[Dependency, ...]:
-        return tuple(cls.dependencies)
+    def all(self) -> tuple[Dependency, ...]:
+        return tuple(self.dependencies)

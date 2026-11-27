@@ -1,16 +1,16 @@
 import inspect
 
 from coffee.config.Config import Config
-from coffee.data.Host import Host
 from coffee.core.domain.models.Dependency import Dependency
 from coffee.core.domain.interface.SystemModule import SystemModule
 from coffee.core.domain.interface.ApplicationContainer import ApplicationContainer
-from coffee.core.container.register.DefaultCoffeeRegistry import DefaultCoffeeRegistry
+from coffee.core.container.register.CoffeeRegistry import CoffeeRegistry
 
 
 class CoffeeApplicationContainer(ApplicationContainer):
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, registry: CoffeeRegistry):
         self.config = config
+        self.registry = registry
         self.dependencies: list[Dependency] = []
         self.systemModules: list[SystemModule] = []
 
@@ -38,7 +38,7 @@ class CoffeeApplicationContainer(ApplicationContainer):
                 self.dependencies.append(dep)
 
     def get(self, component: type):
-        implementation = DefaultCoffeeRegistry.get(component)
+        implementation = self.registry.get(component)
 
         if implementation is None:
             raise LookupError(f"Component not registered: {component.__name__}")

@@ -21,9 +21,8 @@ class ModuleManager(CoffeeComponent):
 
             config = self.container.getConfig()
 
-            dataPath: Path = config.configPath / "coffee"
+            dataPath: Path = config.configPath / "modules"
 
-            print(dataPath)
             return self._modulesRegistry
         except AssertionError as error:
             raise AssertionError("Module manager container must be initialized.") from error
